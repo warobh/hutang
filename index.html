@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KasKu — Catatan Hutang & Piutang</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-800 pb-20 md:pb-10">
+
+    <!-- Navbar / Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+                    <i data-lucide="wallet" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold text-slate-900 leading-tight">KasKu</h1>
+                    <p class="text-[11px] text-slate-500 font-medium hidden sm:block">Catatan Hutang & Piutang Pribadi</p>
+                </div>
+            </div>
+
+            <!-- Action Toolbar (Backup / Restore / Reset) -->
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                <button onclick="exportData()" title="Export Backup JSON" class="p-2 sm:px-3 sm:py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Export</span>
+                </button>
+                <label title="Import Backup JSON" class="cursor-pointer p-2 sm:px-3 sm:py-2 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="upload" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Import</span>
+                    <input type="file" id="importFile" accept=".json" class="hidden" onchange="importData(event)">
+                </label>
+                <button onclick="openResetModal()" title="Reset Semua Data" class="p-2 sm:px-3 sm:py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-xl transition flex items-center gap-1.5">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Reset</span>
+                </button>
+                <button onclick="openAddModal()" class="ml-1 bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs sm:text-sm font-semibold px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl shadow-sm shadow-indigo-200 transition flex items-center gap-1.5">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Catat Baru</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+        <!-- Dashboard Ringkasan -->
+        <section aria-label="Ringkasan Saldo" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Total Piutang -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 mb-2">
+                            <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i>
+                            Total Piutang
+                        </span>
+                        <p class="text-xs text-slate-500">Uang orang lain di luar (Belum lunas)</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                        <i data-lucide="hand-coins" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h2 id="dashPiutang" class="text-2xl font-extrabold text-emerald-600 tracking-tight">Rp 0</h2>
+                    <p id="dashPiutangCount" class="text-xs text-slate-400 mt-1">0 transaksi aktif</p>
+                </div>
+            </div>
+
+            <!-- Total Hutang -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-50 text-rose-700 mb-2">
+                            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                            Total Hutang
+                        </span>
+                        <p class="text-xs text-slate-500">Kewajiban yang harus saya bayar</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                        <i data-lucide="credit-card" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h2 id="dashHutang" class="text-2xl font-extrabold text-rose-600 tracking-tight">Rp 0</h2>
+                    <p id="dashHutangCount" class="text-xs text-slate-400 mt-1">0 transaksi aktif</p>
+                </div>
+            </div>
+
+            <!-- Saldo Bersih -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm relative overflow-hidden">
+                <div class="flex items-start justify-between">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 mb-2">
+                            <i data-lucide="scale" class="w-3.5 h-3.5"></i>
+                            Saldo Bersih
+                        </span>
+                        <p class="text-xs text-slate-500">Selisih (Piutang − Hutang)</p>
+                    </div>
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                        <i data-lucide="landmark" class="w-5 h-5"></i>
+                    </div>
+                </div>
+                <div class="mt-3">
+                    <h2 id="dashNet" class="text-2xl font-extrabold text-slate-800 tracking-tight">Rp 0</h2>
+                    <p id="dashNetStatus" class="text-xs text-slate-400 mt-1">Posisi keuangan seimbang</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Filter & Search Controls -->
+        <section class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <!-- Filter Pills -->
+                <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 no-scrollbar" id="filterTabs">
+                    <button data-filter="all" onclick="setFilter('all')" class="filter-btn active px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-900 text-white">
+                        Semua
+                    </button>
+                    <button data-filter="piutang" onclick="setFilter('piutang')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">
+                        Piutang
+                    </button>
+                    <button data-filter="hutang" onclick="setFilter('hutang')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">
+                        Hutang
+                    </button>
+                    <div class="h-4 w-[1px] bg-slate-200 mx-1"></div>
+                    <button data-filter="unpaid" onclick="setFilter('unpaid')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">
+                        Belum Lunas
+                    </button>
+                    <button data-filter="paid" onclick="setFilter('paid')" class="filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200">
+                        Lunas
+                    </button>
+                </div>
+
+                <!-- Search Box -->
+                <div class="relative w-full md:w-72">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" id="searchInput" oninput="renderTransactions()" placeholder="Cari nama atau keterangan..." class="w-full pl-9 pr-4 py-2 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                </div>
+            </div>
+        </section>
+
+        <!-- Daftar Transaksi -->
+        <section aria-label="Daftar Transaksi" class="space-y-3" id="transactionList">
+            <!-- Diisi dinamis oleh JavaScript -->
+        </section>
+
+    </main>
+
+    <!-- Floating Action Button untuk Mobile -->
+    <button onclick="openAddModal()" class="md:hidden fixed bottom-5 right-5 z-30 w-14 h-14 bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white rounded-2xl shadow-lg shadow-indigo-300 flex items-center justify-center transition">
+        <i data-lucide="plus" class="w-6 h-6"></i>
+    </button>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 1: TAMBAH / EDIT CATATAN BARU                                   -->
+    <!-- ===================================================================== -->
+    <div id="addModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs transition-opacity">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 id="modalFormTitle" class="text-base font-bold text-slate-900">Tambah Catatan Baru</h3>
+                <button onclick="closeModal('addModal')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <form id="transactionForm" onsubmit="handleSaveTransaction(event)" class="p-6 space-y-4">
+                <input type="hidden" id="editId" value="">
+
+                <!-- Pilihan Jenis Transaksi -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-2">Jenis Transaksi</label>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="txType" value="piutang" class="peer sr-only" checked>
+                            <div class="p-3 rounded-2xl border-2 border-slate-200 peer-checked:border-emerald-500 peer-checked:bg-emerald-50/70 transition text-center">
+                                <div class="flex items-center justify-center gap-1.5 text-sm font-bold text-emerald-700">
+                                    <i data-lucide="arrow-down-left" class="w-4 h-4"></i>
+                                    Piutang
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Orang meminjam ke saya</p>
+                            </div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="txType" value="hutang" class="peer sr-only">
+                            <div class="p-3 rounded-2xl border-2 border-slate-200 peer-checked:border-rose-500 peer-checked:bg-rose-50/70 transition text-center">
+                                <div class="flex items-center justify-center gap-1.5 text-sm font-bold text-rose-700">
+                                    <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+                                    Hutang
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-0.5">Saya meminjam ke orang</p>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Nama Orang / Pihak -->
+                <div>
+                    <label for="personName" class="block text-xs font-semibold text-slate-600 mb-1.5">Nama Orang / Pihak <span class="text-rose-500">*</span></label>
+                    <input type="text" id="personName" required placeholder="Contoh: Budi Santoso, Warung Bu Siti" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                </div>
+
+                <!-- Nominal Rupiah -->
+                <div>
+                    <label for="amountInput" class="block text-xs font-semibold text-slate-600 mb-1.5">Nominal (Rp) <span class="text-rose-500">*</span></label>
+                    <div class="relative">
+                        <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">Rp</span>
+                        <input type="text" id="amountInput" inputmode="numeric" required placeholder="0" oninput="formatRupiahInput(this)" class="w-full pl-10 pr-4 py-2.5 text-base font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                    </div>
+                </div>
+
+                <!-- Tanggal Transaksi & Jatuh Tempo -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="txDate" class="block text-xs font-semibold text-slate-600 mb-1.5">Tanggal Pinjam <span class="text-rose-500">*</span></label>
+                        <input type="date" id="txDate" required class="w-full px-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                    </div>
+                    <div>
+                        <label for="dueDate" class="block text-xs font-semibold text-slate-600 mb-1.5">Jatuh Tempo <span class="text-slate-400 font-normal">(Opsional)</span></label>
+                        <input type="date" id="dueDate" class="w-full px-3 py-2.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                    </div>
+                </div>
+
+                <!-- Catatan / Keterangan -->
+                <div>
+                    <label for="txNote" class="block text-xs font-semibold text-slate-600 mb-1.5">Catatan / Keterangan</label>
+                    <textarea id="txNote" rows="2" placeholder="Contoh: Pinjam untuk bayar servis motor..." class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition resize-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex items-center justify-end gap-2">
+                    <button type="button" onclick="closeModal('addModal')" class="px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Batal</button>
+                    <button type="submit" class="px-5 py-2.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm shadow-indigo-200 transition">Simpan Catatan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 2: CICILAN & RIWAYAT PEMBAYARAN                                 -->
+    <!-- ===================================================================== -->
+    <div id="paymentModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl border border-slate-100 overflow-hidden max-h-[90vh] flex flex-col">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Pembayaran & Cicilan</h3>
+                    <p id="payModalSubtitle" class="text-xs text-slate-500">Nama Pihak</p>
+                </div>
+                <button onclick="closeModal('paymentModal')" class="p-1.5 text-slate-400 hover:text-slate-600 rounded-xl hover:bg-slate-100 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5">
+                <!-- Info Sisa Tagihan -->
+                <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200/70 space-y-2">
+                    <div class="flex justify-between text-xs text-slate-500">
+                        <span>Total Awal</span>
+                        <span id="payTotalAwal" class="font-semibold text-slate-700">Rp 0</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-500">
+                        <span>Sudah Dibayar</span>
+                        <span id="paySudahDibayar" class="font-semibold text-emerald-600">Rp 0</span>
+                    </div>
+                    <div class="border-t border-slate-200 pt-2 flex justify-between items-center">
+                        <span class="text-xs font-bold text-slate-700">Sisa Tagihan</span>
+                        <span id="paySisaTagihan" class="text-lg font-extrabold text-indigo-600">Rp 0</span>
+                    </div>
+                </div>
+
+                <!-- Form Tambah Cicilan (Hanya tampil jika belum lunas) -->
+                <form id="installmentForm" onsubmit="handleAddInstallment(event)" class="space-y-3">
+                    <input type="hidden" id="payTxId" value="">
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="payAmountInput" class="text-xs font-semibold text-slate-600">Nominal Pembayaran (Rp)</label>
+                            <button type="button" onclick="fillFullRemaining()" class="text-[11px] font-semibold text-indigo-600 hover:underline">Isi Penuh (Lunasi)</button>
+                        </div>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">Rp</span>
+                            <input type="text" id="payAmountInput" inputmode="numeric" required placeholder="0" oninput="formatRupiahInput(this)" class="w-full pl-10 pr-4 py-2.5 text-base font-bold text-slate-900 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="payDateInput" class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Bayar</label>
+                            <input type="date" id="payDateInput" required class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500">
+                        </div>
+                        <div>
+                            <label for="payNoteInput" class="block text-xs font-semibold text-slate-600 mb-1">Catatan (Opsional)</label>
+                            <input type="text" id="payNoteInput" placeholder="Transfer BCA / Tunai" class="w-full px-3 py-2 text-xs bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition flex items-center justify-center gap-1.5">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        Catat Pembayaran
+                    </button>
+                </form>
+
+                <!-- Riwayat Cicilan -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2.5">Riwayat Pembayaran</h4>
+                    <div id="installmentHistoryList" class="space-y-2 max-h-44 overflow-y-auto pr-1">
+                        <!-- Diisi dinamis -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL 3: KONFIRMASI KUSTOM (HAPUS / RESET DATA)                       -->
+    <!-- ===================================================================== -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs">
+        <div class="bg-white rounded-3xl w-full max-w-sm p-6 shadow-2xl border border-slate-100 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+                <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+            </div>
+            <div>
+                <h3 id="confirmTitle" class="text-base font-bold text-slate-900">Konfirmasi</h3>
+                <p id="confirmMessage" class="text-xs text-slate-500 mt-1 leading-relaxed">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            </div>
+            <div class="flex items-center justify-center gap-2.5 pt-2">
+                <button onclick="closeModal('confirmModal')" class="flex-1 py-2.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Batal</button>
+                <button id="confirmActionBtn" class="flex-1 py-2.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-sm transition">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-xl transition-all">
+        <i data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+        <span id="toastText">Pesan notifikasi</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // STATE & KONFIGURASI APLIKASI
+        // =========================================================================
+        const STORAGE_KEY = 'kasku_debt_tracker_v1';
+        let transactions = [];
+        let currentFilter = 'all';
+
+        // Inisialisasi saat halaman dimuat
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            setDefaultDates();
+            renderAll();
+            lucide.createIcons();
+        });
+
+        // =========================================================================
+        // PENYIMPANAN LOCALSTORAGE & SEED DATA AWAL
+        // =========================================================================
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    transactions = JSON.parse(raw);
+                } else {
+                    // Contoh data awal agar pengguna langsung melihat gambaran aplikasi
+                    const today = new Date();
+                    const pastDate = new Date(today);
+                    pastDate.setDate(today.getDate() - 5);
+                    const nextWeek = new Date(today);
+                    nextWeek.setDate(today.getDate() + 5);
+
+                    transactions = [
+                        {
+                            id: 'tx_' + Date.now() + '_1',
+                            type: 'piutang',
+                            name: 'Rizky Pratama',
+                            amount: 500000,
+                            date: formatDateISO(pastDate),
+                            dueDate: formatDateISO(nextWeek),
+                            note: 'Pinjam untuk bayar kos bulan ini',
+                            payments: [
+                                { id: 'pay_1', amount: 200000, date: formatDateISO(today), note: 'Cicilan pertama via transfer' }
+                            ],
+                            createdAt: Date.now()
+                        },
+                        {
+                            id: 'tx_' + Date.now() + '_2',
+                            type: 'hutang',
+                            name: 'Andi Wijaya',
+                            amount: 150000,
+                            date: formatDateISO(pastDate),
+                            dueDate: formatDateISO(pastDate), // Contoh lewat jatuh tempo
+                            note: 'Talangan makan siang & tiket bioskop',
+                            payments: [],
+                            createdAt: Date.now() - 1000
+                        }
+                    ];
+                    saveToStorage();
+                }
+            } catch (e) {
+                console.error('Gagal membaca localStorage:', e);
+                transactions = [];
+            }
+        }
+
+        function saveToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            } catch (e) {
+                showToast('Gagal menyimpan data ke browser.');
+            }
+        }
+
+        // =========================================================================
+        // UTILITAS FORMATTER (RUPIAH, TANGGAL, STATUS JATUH TEMPO)
+        // =========================================================================
+        function formatRupiah(angka) {
+            const number = Number(angka) || 0;
+            const prefix = number < 0 ? '-Rp ' : 'Rp ';
+            return prefix + Math.abs(number).toLocaleString('id-ID');
+        }
+
+        function formatRupiahInput(input) {
+            let value = input.value.replace(/\D/g, '');
+            if (value === '') {
+                input.value = '';
+                return;
+            }
+            input.value = parseInt(value, 10).toLocaleString('id-ID');
+        }
+
+        function parseRupiahInput(formattedStr) {
+            const clean = String(formattedStr).replace(/\D/g, '');
+            return clean ? parseInt(clean, 10) : 0;
+        }
+
+        function formatDateISO(dateObj) {
+            const year = dateObj.getFullYear();
+            const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const day = String(dateObj.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function formatTanggalIndo(dateStr) {
+            if (!dateStr) return '-';
+            const [y, m, d] = dateStr.split('-');
+            const bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return `${parseInt(d, 10)} ${bulan[parseInt(m, 10) - 1]} ${y}`;
+        }
+
+        function getPaidAmount(tx) {
+            if (!tx.payments || !Array.isArray(tx.payments)) return 0;
+            return tx.payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+        }
+
+        function getRemainingAmount(tx) {
+            return Math.max(0, tx.amount - getPaidAmount(tx));
+        }
+
+        function isTransactionPaid(tx) {
+            return getRemainingAmount(tx) <= 0;
+        }
+
+        function getDueStatus(tx) {
+            if (isTransactionPaid(tx) || !tx.dueDate) return null;
+
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const [y, m, d] = tx.dueDate.split('-');
+            const due = new Date(Number(y), Number(m) - 1, Number(d));
+            due.setHours(0, 0, 0, 0);
+
+            const diffTime = due - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 0) {
+                return {
+                    type: 'overdue',
+                    label: `Terlambat ${Math.abs(diffDays)} hari`,
+                    badgeClass: 'bg-rose-100 text-rose-700 border-rose-200'
+                };
+            } else if (diffDays === 0) {
+                return {
+                    type: 'today',
+                    label: 'Jatuh tempo hari ini',
+                    badgeClass: 'bg-amber-100 text-amber-800 border-amber-200'
+                };
+            } else if (diffDays <= 3) {
+                return {
+                    type: 'soon',
+                    label: `Jatuh tempo ${diffDays} hari lagi`,
+                    badgeClass: 'bg-amber-50 text-amber-700 border-amber-200'
+                };
+            }
+            return {
+                type: 'normal',
+                label: `Tempo: ${formatTanggalIndo(tx.dueDate)}`,
+                badgeClass: 'bg-slate-100 text-slate-600 border-slate-200'
+            };
+        }
+
+        // =========================================================================
+        // RENDER DASHBOARD & DAFTAR TRANSAKSI
+        // =========================================================================
+        function renderAll() {
+            renderDashboard();
+            renderTransactions();
+            lucide.createIcons();
+        }
+
+        function renderDashboard() {
+            let totalPiutang = 0;
+            let activePiutangCount = 0;
+            let totalHutang = 0;
+            let activeHutangCount = 0;
+
+            transactions.forEach(tx => {
+                const sisa = getRemainingAmount(tx);
+                if (sisa > 0) {
+                    if (tx.type === 'piutang') {
+                        totalPiutang += sisa;
+                        activePiutangCount++;
+                    } else {
+                        totalHutang += sisa;
+                        activeHutangCount++;
+                    }
+                }
+            });
+
+            const netBalance = totalPiutang - totalHutang;
+
+            document.getElementById('dashPiutang').textContent = formatRupiah(totalPiutang);
+            document.getElementById('dashPiutangCount').textContent = `${activePiutangCount} transaksi belum lunas`;
+
+            document.getElementById('dashHutang').textContent = formatRupiah(totalHutang);
+            document.getElementById('dashHutangCount').textContent = `${activeHutangCount} transaksi belum lunas`;
+
+            const dashNetEl = document.getElementById('dashNet');
+            const dashNetStatusEl = document.getElementById('dashNetStatus');
+            dashNetEl.textContent = formatRupiah(netBalance);
+
+            if (netBalance > 0) {
+                dashNetEl.className = 'text-2xl font-extrabold text-emerald-600 tracking-tight';
+                dashNetStatusEl.textContent = 'Surplus (Piutang lebih besar dari hutang)';
+            } else if (netBalance < 0) {
+                dashNetEl.className = 'text-2xl font-extrabold text-rose-600 tracking-tight';
+                dashNetStatusEl.textContent = 'Defisit (Hutang lebih besar dari piutang)';
+            } else {
+                dashNetEl.className = 'text-2xl font-extrabold text-slate-800 tracking-tight';
+                dashNetStatusEl.textContent = 'Posisi keuangan seimbang';
+            }
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = 'filter-btn active px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-900 text-white';
+                } else {
+                    btn.className = 'filter-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-slate-100 text-slate-600 hover:bg-slate-200';
+                }
+            });
+            renderTransactions();
+        }
+
+        function renderTransactions() {
+            const container = document.getElementById('transactionList');
+            const query = document.getElementById('searchInput').value.toLowerCase().trim();
+
+            const filtered = transactions.filter(tx => {
+                const paid = isTransactionPaid(tx);
+
+                // Filter kategori/status
+                if (currentFilter === 'piutang' && tx.type !== 'piutang') return false;
+                if (currentFilter === 'hutang' && tx.type !== 'hutang') return false;
+                if (currentFilter === 'unpaid' && paid) return false;
+                if (currentFilter === 'paid' && !paid) return false;
+
+                // Filter pencarian teks
+                if (query) {
+                    const matchName = tx.name.toLowerCase().includes(query);
+                    const matchNote = (tx.note || '').toLowerCase().includes(query);
+                    if (!matchName && !matchNote) return false;
+                }
+
+                return true;
+            });
+
+            // Urutkan: Belum lunas di atas, lalu terbaru
+            filtered.sort((a, b) => {
+                const aPaid = isTransactionPaid(a);
+                const bPaid = isTransactionPaid(b);
+                if (aPaid !== bPaid) return aPaid ? 1 : -1;
+                return b.createdAt - a.createdAt;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl p-10 border border-slate-200/80 text-center space-y-3">
+                        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                            <i data-lucide="inbox" class="w-6 h-6"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-bold text-slate-800">Tidak ada catatan ditemukan</h3>
+                            <p class="text-xs text-slate-500 mt-1">Coba ubah filter pencarian atau klik "Catat Baru" untuk menambahkan.</p>
+                        </div>
+                    </div>
+                `;
+                lucide.createIcons();
+                return;
+            }
+
+            container.innerHTML = filtered.map(tx => {
+                const isPiutang = tx.type === 'piutang';
+                const paidAmount = getPaidAmount(tx);
+                const remaining = getRemainingAmount(tx);
+                const isPaid = remaining <= 0;
+                const progressPercent = Math.min(100, Math.round((paidAmount / tx.amount) * 100));
+                const dueStatus = getDueStatus(tx);
+
+                // Styling berdasarkan Piutang (Emerald) vs Hutang (Rose)
+                const badgeTypeClass = isPiutang
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-rose-50 text-rose-700 border-rose-200';
+                const badgeIcon = isPiutang ? 'arrow-down-left' : 'arrow-up-right';
+                const badgeLabel = isPiutang ? 'Piutang' : 'Hutang';
+                const amountColor = isPaid
+                    ? 'text-slate-400 line-through'
+                    : (isPiutang ? 'text-emerald-600' : 'text-rose-600');
+                const barColor = isPiutang ? 'bg-emerald-500' : 'bg-rose-500';
+
+                return `
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border ${dueStatus && dueStatus.type === 'overdue' ? 'border-rose-300 ring-1 ring-rose-100' : 'border-slate-200/80'} shadow-sm hover:shadow-md transition-all ${isPaid ? 'opacity-80 bg-slate-50/50' : ''}">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+                        <!-- Kiri: Info Utama -->
+                        <div class="space-y-2 flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold border ${badgeTypeClass}">
+                                    <i data-lucide="${badgeIcon}" class="w-3 h-3"></i>
+                                    ${badgeLabel}
+                                </span>
+
+                                ${isPaid ? `
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        <i data-lucide="check-circle-2" class="w-3 h-3"></i>
+                                        Lunas
+                                    </span>
+                                ` : ''}
+
+                                ${dueStatus ? `
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-semibold border ${dueStatus.badgeClass}">
+                                        <i data-lucide="clock" class="w-3 h-3"></i>
+                                        ${dueStatus.label}
+                                    </span>
+                                ` : ''}
+                            </div>
+
+                            <div>
+                                <h3 class="text-base font-bold text-slate-900 truncate">${escapeHTML(tx.name)}</h3>
+                                ${tx.note ? `<p class="text-xs text-slate-500 mt-0.5 line-clamp-2">${escapeHTML(tx.note)}</p>` : ''}
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400">
+                                <span class="inline-flex items-center gap-1">
+                                    <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                    Dicatat: ${formatTanggalIndo(tx.date)}
+                                </span>
+                                ${tx.payments.length > 0 ? `
+                                    <span class="inline-flex items-center gap-1 text-slate-500 font-medium">
+                                        <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                                        ${tx.payments.length}x pembayaran
+                                    </span>
+                                ` : ''}
+                            </div>
+                        </div>
+
+                        <!-- Kanan: Nominal & Tombol Aksi -->
+                        <div class="flex flex-row sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100 gap-2 shrink-0">
+                            <div class="text-left sm:text-right">
+                                <p class="text-[11px] text-slate-400 font-medium">${isPaid ? 'Total Lunas' : 'Sisa Tagihan'}</p>
+                                <p class="text-lg sm:text-xl font-extrabold ${amountColor} tracking-tight">
+                                    ${isPaid ? formatRupiah(tx.amount) : formatRupiah(remaining)}
+                                </p>
+                                ${!isPaid && paidAmount > 0 ? `
+                                    <p class="text-[11px] text-slate-400">dari total ${formatRupiah(tx.amount)}</p>
+                                ` : ''}
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="flex items-center gap-1.5">
+                                ${!isPaid ? `
+                                    <button onclick="openPaymentModal('${tx.id}')" class="px-3 py-1.5 text-xs font-semibold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-xl transition flex items-center gap-1">
+                                        <i data-lucide="banknote" class="w-3.5 h-3.5"></i>
+                                        <span>Cicil / Bayar</span>
+                                    </button>
+                                    <button onclick="markAsPaidDirectly('${tx.id}')" title="Tandai Langsung Lunas" class="px-2.5 py-1.5 text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl transition flex items-center gap-1">
+                                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                                        <span class="hidden sm:inline">Lunas</span>
+                                    </button>
+                                ` : `
+                                    <button onclick="openPaymentModal('${tx.id}')" class="px-3 py-1.5 text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl transition flex items-center gap-1">
+                                        <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+                                        <span>Riwayat</span>
+                                    </button>
+                                `}
+                                <button onclick="openEditModal('${tx.id}')" title="Edit Catatan" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition">
+                                    <i data-lucide="pencil" class="w-4 h-4"></i>
+                                </button>
+                                <button onclick="confirmDeleteTransaction('${tx.id}')" title="Hapus Catatan" class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar Cicilan (Tampil jika ada pembayaran sebagian) -->
+                    ${paidAmount > 0 && !isPaid ? `
+                        <div class="mt-3 pt-3 border-t border-slate-100">
+                            <div class="flex justify-between text-[11px] font-medium text-slate-500 mb-1">
+                                <span>Terbayar: ${formatRupiah(paidAmount)}</span>
+                                <span>${progressPercent}%</span>
+                            </div>
+                            <div class="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                                <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${progressPercent}%"></div>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // TAMBAH & EDIT TRANSAKSI
+        // =========================================================================
+        function setDefaultDates() {
+            const todayStr = formatDateISO(new Date());
+            document.getElementById('txDate').value = todayStr;
+            document.getElementById('payDateInput').value = todayStr;
+        }
+
+        function openAddModal() {
+            document.getElementById('modalFormTitle').textContent = 'Tambah Catatan Baru';
+            document.getElementById('editId').value = '';
+            document.getElementById('transactionForm').reset();
+            setDefaultDates();
+            openModal('addModal');
+            setTimeout(() => document.getElementById('personName').focus(), 100);
+        }
+
+        function openEditModal(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('modalFormTitle').textContent = 'Edit Catatan';
+            document.getElementById('editId').value = tx.id;
+
+            const radios = document.getElementsByName('txType');
+            radios.forEach(r => r.checked = (r.value === tx.type));
+
+            document.getElementById('personName').value = tx.name;
+            document.getElementById('amountInput').value = tx.amount.toLocaleString('id-ID');
+            document.getElementById('txDate').value = tx.date;
+            document.getElementById('dueDate').value = tx.dueDate || '';
+            document.getElementById('txNote').value = tx.note || '';
+
+            openModal('addModal');
+        }
+
+        function handleSaveTransaction(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editId').value;
+            const type = document.querySelector('input[name="txType"]:checked').value;
+            const name = document.getElementById('personName').value.trim();
+            const amount = parseRupiahInput(document.getElementById('amountInput').value);
+            const date = document.getElementById('txDate').value;
+            const dueDate = document.getElementById('dueDate').value;
+            const note = document.getElementById('txNote').value.trim();
+
+            if (!name || amount <= 0) {
+                showToast('Harap isi nama dan nominal yang valid.');
+                return;
+            }
+
+            if (editId) {
+                const index = transactions.findIndex(t => t.id === editId);
+                if (index !== -1) {
+                    const paid = getPaidAmount(transactions[index]);
+                    if (amount < paid) {
+                        showToast(`Nominal tidak boleh lebih kecil dari yang sudah dibayar (${formatRupiah(paid)}).`);
+                        return;
+                    }
+                    transactions[index] = {
+                        ...transactions[index],
+                        type,
+                        name,
+                        amount,
+                        date,
+                        dueDate,
+                        note
+                    };
+                    showToast('Catatan berhasil diperbarui.');
+                }
+            } else {
+                const newTx = {
+                    id: 'tx_' + Date.now(),
+                    type,
+                    name,
+                    amount,
+                    date,
+                    dueDate,
+                    note,
+                    payments: [],
+                    createdAt: Date.now()
+                };
+                transactions.unshift(newTx);
+                showToast('Catatan baru berhasil disimpan.');
+            }
+
+            saveToStorage();
+            closeModal('addModal');
+            renderAll();
+        }
+
+        // =========================================================================
+        // MANAJEMEN PEMBAYARAN (CICILAN & PELUNASAN)
+        // =========================================================================
+        function openPaymentModal(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            document.getElementById('payTxId').value = tx.id;
+            document.getElementById('payModalSubtitle').textContent = `${tx.type === 'piutang' ? 'Piutang dari' : 'Hutang kepada'} ${tx.name}`;
+
+            const paid = getPaidAmount(tx);
+            const remaining = getRemainingAmount(tx);
+
+            document.getElementById('payTotalAwal').textContent = formatRupiah(tx.amount);
+            document.getElementById('paySudahDibayar').textContent = formatRupiah(paid);
+            document.getElementById('paySisaTagihan').textContent = formatRupiah(remaining);
+
+            // Sembunyikan form input jika sudah lunas
+            const formEl = document.getElementById('installmentForm');
+            if (remaining <= 0) {
+                formEl.classList.add('hidden');
+            } else {
+                formEl.classList.remove('hidden');
+                document.getElementById('payAmountInput').value = '';
+                document.getElementById('payNoteInput').value = '';
+                document.getElementById('payDateInput').value = formatDateISO(new Date());
+            }
+
+            renderInstallmentHistory(tx);
+            openModal('paymentModal');
+        }
+
+        function fillFullRemaining() {
+            const id = document.getElementById('payTxId').value;
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+            const remaining = getRemainingAmount(tx);
+            document.getElementById('payAmountInput').value = remaining.toLocaleString('id-ID');
+        }
+
+        function handleAddInstallment(e) {
+            e.preventDefault();
+            const id = document.getElementById('payTxId').value;
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            const payAmount = parseRupiahInput(document.getElementById('payAmountInput').value);
+            const payDate = document.getElementById('payDateInput').value;
+            const payNote = document.getElementById('payNoteInput').value.trim();
+            const remaining = getRemainingAmount(tx);
+
+            if (payAmount <= 0) {
+                showToast('Masukkan nominal pembayaran yang valid.');
+                return;
+            }
+            if (payAmount > remaining) {
+                showToast(`Nominal melebihi sisa tagihan (${formatRupiah(remaining)}).`);
+                return;
+            }
+
+            tx.payments.push({
+                id: 'pay_' + Date.now(),
+                amount: payAmount,
+                date: payDate,
+                note: payNote || (payAmount === remaining ? 'Pelunasan' : 'Cicilan')
+            });
+
+            saveToStorage();
+            renderAll();
+            openPaymentModal(id); // Refresh isi modal
+            showToast(payAmount === remaining ? 'Tagihan telah ditandai LUNAS!' : 'Pembayaran cicilan dicatat.');
+        }
+
+        function markAsPaidDirectly(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            const remaining = getRemainingAmount(tx);
+            if (remaining <= 0) return;
+
+            tx.payments.push({
+                id: 'pay_' + Date.now(),
+                amount: remaining,
+                date: formatDateISO(new Date()),
+                note: 'Pelunasan langsung'
+            });
+
+            saveToStorage();
+            renderAll();
+            showToast(`Catatan ${tx.name} ditandai Lunas!`);
+        }
+
+        function deleteInstallment(txId, payId) {
+            const tx = transactions.find(t => t.id === txId);
+            if (!tx) return;
+
+            tx.payments = tx.payments.filter(p => p.id !== payId);
+            saveToStorage();
+            renderAll();
+            openPaymentModal(txId);
+            showToast('Riwayat pembayaran dihapus.');
+        }
+
+        function renderInstallmentHistory(tx) {
+            const listEl = document.getElementById('installmentHistoryList');
+            if (!tx.payments || tx.payments.length === 0) {
+                listEl.innerHTML = `<p class="text-xs text-slate-400 italic text-center py-4 bg-slate-50 rounded-xl">Belum ada riwayat pembayaran.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = tx.payments.map(p => `
+                <div class="flex items-center justify-between p-2.5 bg-slate-50 rounded-xl border border-slate-100">
+                    <div>
+                        <p class="text-xs font-bold text-slate-800">${formatRupiah(p.amount)}</p>
+                        <p class="text-[11px] text-slate-500">${formatTanggalIndo(p.date)} ${p.note ? '• ' + escapeHTML(p.note) : ''}</p>
+                    </div>
+                    <button onclick="deleteInstallment('${tx.id}', '${p.id}')" title="Batalkan pembayaran ini" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        // =========================================================================
+        // HAPUS, RESET, EXPORT & IMPORT DATA
+        // =========================================================================
+        function confirmDeleteTransaction(id) {
+            const tx = transactions.find(t => t.id === id);
+            if (!tx) return;
+
+            openConfirmModal(
+                'Hapus Catatan?',
+                `Catatan ${tx.type} atas nama "${tx.name}" sebesar ${formatRupiah(tx.amount)} akan dihapus permanen.`,
+                () => {
+                    transactions = transactions.filter(t => t.id !== id);
+                    saveToStorage();
+                    renderAll();
+                    closeModal('confirmModal');
+                    showToast('Catatan berhasil dihapus.');
+                }
+            );
+        }
+
+        function openResetModal() {
+            openConfirmModal(
+                'Reset Semua Data?',
+                'Seluruh catatan hutang, piutang, dan riwayat cicilan akan dihapus permanen dari browser ini. Pastikan Anda sudah melakukan Export jika perlu.',
+                () => {
+                    transactions = [];
+                    saveToStorage();
+                    renderAll();
+                    closeModal('confirmModal');
+                    showToast('Semua data telah di-reset.');
+                }
+            );
+        }
+
+        function exportData() {
+            if (transactions.length === 0) {
+                showToast('Tidak ada data untuk di-export.');
+                return;
+            }
+            const dataStr = JSON.stringify(transactions, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `backup-kasku-${formatDateISO(new Date())}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('File backup JSON berhasil diunduh.');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const imported = JSON.parse(e.target.result);
+                    if (Array.isArray(imported)) {
+                        transactions = imported;
+                        saveToStorage();
+                        renderAll();
+                        showToast(`Berhasil mengimpor ${imported.length} catatan!`);
+                    } else {
+                        showToast('Format file JSON tidak valid.');
+                    }
+                } catch (err) {
+                    showToast('Gagal membaca file JSON.');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        // =========================================================================
+        // HELPER MODAL & TOAST
+        // =========================================================================
+        function openModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirmTitle').textContent = title;
+            document.getElementById('confirmMessage').textContent = message;
+            const btn = document.getElementById('confirmActionBtn');
+            btn.onclick = onConfirm;
+            openModal('confirmModal');
+        }
+
+        let toastTimer;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 3000);
+        }
+
+        function escapeHTML(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Tutup modal jika klik area backdrop di luar kotak
+        window.addEventListener('click', (e) => {
+            ['addModal', 'paymentModal', 'confirmModal'].forEach(id => {
+                const modal = document.getElementById(id);
+                if (e.target === modal) closeModal(id);
+            });
+        });
+    </script>
+</body>
+</html>
